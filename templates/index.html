@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Bridge Health - Auto Simulation</title>
+
+    <!-- FONT -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        * {
+            transition: all 0.3s ease;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Poppins', sans-serif;
+            background:
+                linear-gradient(rgba(2,6,23,0.85), rgba(2,6,23,0.95)),
+                url("https://images.unsplash.com/photo-1500534314209-a25ddb2bd429");
+            background-size: cover;
+            background-attachment: fixed;
+            color: white;
+        }
+
+        /* ===== NAV ===== */
+        .top-nav {
+            position: fixed;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(15px);
+            padding: 10px 25px;
+            border-radius: 50px;
+            display: flex;
+            gap: 20px;
+            z-index: 1000;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+
+        .top-nav a {
+            color: #e5e7eb;
+            text-decoration: none;
+            font-weight: 500;
+            padding: 8px 15px;
+            border-radius: 20px;
+        }
+
+        .top-nav a:hover {
+            background: rgba(255,255,255,0.08);
+            transform: scale(1.05);
+        }
+
+        .top-nav a.active {
+            background: #22c55e;
+            color: black;
+        }
+
+        /* ===== MAIN ===== */
+        .main-content {
+            padding: 100px 20px 20px;
+        }
+
+        .system-status-bar {
+            text-align: center;
+            padding: 10px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        .online { background-color: #16a34a; }
+        .danger-status { background-color: #f59e0b; color: black; }
+        .offline { background-color: #dc2626; }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 25px;
+            font-size: 24px;
+        }
+
+        .dashboard-container {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        /* ===== GLASS BOX ===== */
+        .chart-box {
+            background: rgba(30, 41, 59, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.08);
+            padding: 20px;
+            border-radius: 16px;
+            width: 600px;
+            height: 320px;
+        }
+
+        .values-box {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .box {
+            background: rgba(30, 41, 59, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.08);
+            padding: 20px;
+            border-radius: 16px;
+            width: 250px;
+            text-align: center;
+        }
+
+        .box p {
+            font-size: 24px;
+            font-weight: bold;
+            color: #3b82f6;
+        }
+
+        /* ===== ALERT ===== */
+        .alert {
+            margin-top: 10px;
+            padding: 12px;
+            border-radius: 12px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .safe { background: rgba(34,197,94,0.2); color: #22c55e; }
+        .warning { background: rgba(250,204,21,0.2); color: #facc15; }
+        .danger { background: rgba(239,68,68,0.2); color: #ef4444; animation: blink 1s infinite; }
+
+        @keyframes blink { 50% { opacity: 0.5; } }
+
+        .datetime {
+            text-align: center;
+            margin-top: 25px;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="top-nav">
+    <a href="{{ url_for('index') }}" class="active">Auto</a>
+    <a href="{{ url_for('manual') }}">Manual</a>
+    <a href="{{ url_for('history') }}">History</a>
+    <a href="{{ url_for('logs') }}">Dashboard</a>
+</div>
+
+<div class="main-content">
+
+    <div id="systemStatus" class="system-status-bar offline">
+        SYSTEM INITIALIZING...
+    </div>
+
+    <h1>Bridge Health - Auto Simulation</h1>
+
+    <div class="dashboard-container">
+
+        <div class="chart-box">
+            <canvas id="sensorChart"></canvas>
+        </div>
+
+        <div class="values-box">
+            <div class="box">
+                <h3>Temperature</h3>
+                <p id="temp">--</p>
+            </div>
+
+            <div class="box">
+                <h3>Vibration</h3>
+                <p id="vib">--</p>
+            </div>
+
+            <div id="alert" class="alert"></div>
+        </div>
+
+    </div>
+
+    <div class="datetime" id="datetime"></div>
+</div>
+
+<script>
+const ctx = document.getElementById('sensorChart').getContext('2d');
+
+const sensorChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: [],
+        datasets: [
+            { label: 'Temperature', data: [], borderColor: '#ef4444' },
+            { label: 'Vibration', data: [], borderColor: '#3b82f6' }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false
+    }
+});
+
+function loadData() {
+    fetch("/data")
+    .then(res => res.json())
+    .then(data => {
+
+        const statusBar = document.getElementById("systemStatus");
+        const now = new Date().toLocaleTimeString();
+
+        sensorChart.data.labels.push(now);
+        sensorChart.data.datasets[0].data.push(data.temperature);
+        sensorChart.data.datasets[1].data.push(data.vibration);
+
+        if (sensorChart.data.labels.length > 10) {
+            sensorChart.data.labels.shift();
+            sensorChart.data.datasets[0].data.shift();
+            sensorChart.data.datasets[1].data.shift();
+        }
+
+        sensorChart.update();
+
+        document.getElementById("temp").innerText = data.temperature + " °C";
+        document.getElementById("vib").innerText = data.vibration;
+
+        const alertBox = document.getElementById("alert");
+
+        if (data.temperature >= 50 || data.vibration >= 10) {
+            alertBox.innerText = "🚨 Structural Risk Detected";
+            alertBox.className = "alert danger";
+            statusBar.className = "system-status-bar danger-status";
+            statusBar.innerText = "ALERT";
+        }
+        else if (data.temperature > 45 || data.vibration > 8) {
+            alertBox.innerText = "⚠ Abnormal Condition";
+            alertBox.className = "alert warning";
+            statusBar.className = "system-status-bar danger-status";
+            statusBar.innerText = "WARNING";
+        }
+        else {
+            alertBox.innerText = "✅ NORMAL";
+            alertBox.className = "alert safe";
+            statusBar.className = "system-status-bar online";
+            statusBar.innerText = "NORMAL";
+        }
+
+    })
+    .catch(() => {
+        const statusBar = document.getElementById("systemStatus");
+        statusBar.className = "system-status-bar offline";
+        statusBar.innerText = "DATA FETCH FAILED";
+    });
+}
+
+setInterval(loadData, 10000);
+loadData();
+
+function updateDateTime() {
+    const now = new Date();
+    document.getElementById("datetime").innerText =
+        now.toLocaleDateString() + " | " + now.toLocaleTimeString();
+}
+
+setInterval(updateDateTime, 10000);
+updateDateTime();
+</script>
+
+</body>
+</html>

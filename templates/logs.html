@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Bridge Health - Monitoring Dashboard</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Poppins', sans-serif;
+            background: #0f172a;
+            color: white;
+        }
+
+        /* ===== NAV ===== */
+        .top-nav {
+            position: fixed;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(31, 41, 55, 0.8);
+            backdrop-filter: blur(10px);
+            padding: 10px 20px;
+            border-radius: 50px;
+            display: flex;
+            gap: 20px;
+            z-index: 1000;
+        }
+
+        .top-nav a {
+            color: #e5e7eb;
+            text-decoration: none;
+            font-weight: 600;
+            padding: 8px 15px;
+            border-radius: 20px;
+            transition: 0.3s;
+        }
+
+        .top-nav a:hover {
+            background: #1f2937;
+        }
+
+        .top-nav a.active {
+            background: #22c55e;
+            color: black;
+        }
+
+        /* ===== MAIN ===== */
+        .main-content {
+            padding: 100px 20px 40px;
+            max-width: 900px;
+            margin: auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        /* ===== CARDS ===== */
+        .stats {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .card {
+            flex: 1;
+            background: #1f2937;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .card h3 {
+            margin: 0;
+            font-size: 18px;
+        }
+
+        .card p {
+            font-size: 26px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        /* ===== LOG LIST ===== */
+        .logs-container {
+            background: #1f2937;
+            border-radius: 12px;
+            padding: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .log-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid #374151;
+            font-size: 14px;
+        }
+
+        .normal { color: #22c55e; }
+        .warning { color: #facc15; }
+        .alert { color: #ef4444; }
+
+        .datetime {
+            text-align: center;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- ===== NAV ===== -->
+<div class="top-nav">
+    <a href="{{ url_for('index') }}">Auto</a>
+    <a href="{{ url_for('manual') }}">Manual</a>
+    <a href="{{ url_for('history') }}">History</a>
+    <a href="{{ url_for('logs') }}" class="active">Monitor</a>
+</div>
+
+<div class="main-content">
+
+    <h1>Bridge Monitoring Dashboard</h1>
+
+    <!-- ===== COUNTERS ===== -->
+    <div class="stats">
+        <div class="card">
+            <h3>Normal</h3>
+            <p id="normalCount">0</p>
+        </div>
+
+        <div class="card">
+            <h3>Warning</h3>
+            <p id="warningCount">0</p>
+        </div>
+
+        <div class="card">
+            <h3>Alert</h3>
+            <p id="alertCount">0</p>
+        </div>
+    </div>
+
+    <!-- ===== LOG LIST ===== -->
+    <div class="logs-container" id="logsList">
+        <!-- Logs will appear here -->
+    </div>
+
+    <div class="datetime" id="datetime"></div>
+</div>
+
+<script>
+function loadLogs(){
+    fetch("/logs_data")
+    .then(res => res.json())
+    .then(data => {
+
+        const list = document.getElementById("logsList");
+        list.innerHTML = "";
+
+        let normal = 0, warning = 0, alert = 0;
+
+        if (!data.timestamps || data.timestamps.length === 0) return;
+
+        for(let i = data.timestamps.length - 1; i >= 0; i--){
+
+            let sev = data.severity[i];
+
+            if(sev === "NORMAL") normal++;
+            else if(sev === "WARNING") warning++;
+            else alert++;
+
+            let div = document.createElement("div");
+            div.className = "log-item";
+
+            let colorClass = sev.toLowerCase();
+
+            div.innerHTML = `
+                <span>${data.timestamps[i]}</span>
+                <span class="${colorClass}">${sev}</span>
+            `;
+
+            list.appendChild(div);
+        }
+
+        document.getElementById("normalCount").innerText = normal;
+        document.getElementById("warningCount").innerText = warning;
+        document.getElementById("alertCount").innerText = alert;
+
+    })
+    .catch(() => {
+        document.getElementById("logsList").innerHTML = "⚠ Unable to load logs";
+    });
+}
+
+// refresh every 3 sec
+setInterval(loadLogs, 3000);
+loadLogs();
+
+function updateDateTime(){
+    const now = new Date();
+    document.getElementById("datetime").innerText =
+        now.toLocaleDateString() + " | " + now.toLocaleTimeString();
+}
+
+setInterval(updateDateTime, 1000);
+updateDateTime();
+</script>
+
+</body>
+</html>

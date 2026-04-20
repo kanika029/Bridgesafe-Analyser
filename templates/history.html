@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Bridge Health - History Analysis</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Poppins', sans-serif;
+            background: #0f172a;
+            color: white;
+        }
+
+        /* ===== NAV ===== */
+        .top-nav {
+            position: fixed;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(31, 41, 55, 0.8);
+            backdrop-filter: blur(10px);
+            padding: 10px 20px;
+            border-radius: 50px;
+            display: flex;
+            gap: 20px;
+            z-index: 1000;
+        }
+
+        .top-nav a {
+            color: #e5e7eb;
+            text-decoration: none;
+            font-weight: 600;
+            padding: 8px 15px;
+            border-radius: 20px;
+            transition: 0.3s;
+        }
+
+        .top-nav a:hover {
+            background: #1f2937;
+        }
+
+        .top-nav a.active {
+            background: #22c55e;
+            color: black;
+        }
+
+        /* ===== MAIN ===== */
+        .main-content {
+            padding: 100px 20px 40px;
+            max-width: 900px;
+            margin: auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        /* ===== SECTIONS ===== */
+        .section {
+            background: #1f2937;
+            padding: 20px;
+            border-radius: 14px;
+            margin-bottom: 30px;
+        }
+
+        /* ===== CHART ===== */
+        .chart-container {
+            height: 300px;
+        }
+
+        /* ===== STATS ===== */
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            text-align: center;
+        }
+
+        .stats div {
+            font-size: 18px;
+        }
+
+        /* ===== STATUS ===== */
+        .status {
+            margin-top: 20px;
+            padding: 12px;
+            border-radius: 10px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .safe { background: #052e16; color: #22c55e; }
+        .warning { background: #422006; color: #facc15; }
+        .danger { background: #450a0a; color: #ef4444; }
+
+        .datetime {
+            text-align: center;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- ===== NAV ===== -->
+<div class="top-nav">
+    <a href="{{ url_for('index') }}">Auto</a>
+    <a href="{{ url_for('manual') }}">Manual</a>
+    <a href="{{ url_for('history') }}" class="active">History</a>
+    <a href="{{ url_for('logs') }}">Logs</a>
+</div>
+
+<div class="main-content">
+
+    <h1>Bridge Health - History Analysis</h1>
+
+    <!-- ===== GRAPH ===== -->
+    <div class="section">
+        <h3>Sensor Trends</h3>
+        <div class="chart-container">
+            <canvas id="historyChart"></canvas>
+        </div>
+    </div>
+
+    <!-- ===== STATS ===== -->
+    <div class="section">
+        <h3>Statistical Summary</h3>
+
+        <div class="stats">
+            <div>
+                Avg Temp<br>
+                <b id="avgTemp">--</b>
+            </div>
+            <div>
+                Avg Vibration<br>
+                <b id="avgVib">--</b>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== STATUS ===== -->
+    <div class="section">
+        <h3>System Health</h3>
+        <div id="statusBox" class="status">Analyzing...</div>
+    </div>
+
+    <div class="datetime" id="datetime"></div>
+</div>
+
+<script>
+const ctx = document.getElementById('historyChart').getContext('2d');
+
+const historyChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: [],
+        datasets: [
+            { label: 'Temperature', data: [], borderColor: '#ef4444' },
+            { label: 'Vibration', data: [], borderColor: '#3b82f6' }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false
+    }
+});
+
+function loadHistory() {
+    fetch("/history_data")
+    .then(res => res.json())
+    .then(data => {
+
+        // ✅ prevent crash if empty
+        if (!data.timestamps || data.timestamps.length === 0) return;
+
+        historyChart.data.labels = data.timestamps;
+        historyChart.data.datasets[0].data = data.temperatures;
+        historyChart.data.datasets[1].data = data.vibrations;
+        historyChart.update();
+
+        let avgTemp = data.temperatures.reduce((a,b)=>a+b,0) / data.temperatures.length;
+        let avgVib = data.vibrations.reduce((a,b)=>a+b,0) / data.vibrations.length;
+
+        document.getElementById("avgTemp").innerText = avgTemp.toFixed(2);
+        document.getElementById("avgVib").innerText = avgVib.toFixed(2);
+
+        const statusBox = document.getElementById("statusBox");
+
+        if (avgTemp >= 50 || avgVib >= 10) {
+            statusBox.innerText = "🚨 High Risk Pattern";
+            statusBox.className = "status danger";
+        }
+        else if (avgTemp > 45 || avgVib > 8) {
+            statusBox.innerText = "⚠ Abnormal Pattern";
+            statusBox.className = "status warning";
+        }
+        else {
+            statusBox.innerText = "✅ Stable System";
+            statusBox.className = "status safe";
+        }
+
+    })
+    .catch(() => {
+        document.getElementById("statusBox").innerText = "⚠ Unable to load data";
+    });
+}
+
+loadHistory();
+
+function updateDateTime() {
+    const now = new Date();
+    document.getElementById("datetime").innerText =
+        now.toLocaleDateString() + " | " + now.toLocaleTimeString();
+}
+
+setInterval(updateDateTime, 1000);
+updateDateTime();
+</script>
+
+</body>
+</html>

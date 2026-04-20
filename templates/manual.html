@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Bridge Health - Manual Input</title>
+
+    <!-- FONT -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        * {
+            transition: all 0.3s ease;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Poppins', sans-serif;
+            background:
+                linear-gradient(rgba(2,6,23,0.85), rgba(2,6,23,0.95)),
+                url("https://images.unsplash.com/photo-1500534314209-a25ddb2bd429");
+            background-size: cover;
+            background-attachment: fixed;
+            color: white;
+        }
+
+        /* ===== FLOATING NAV ===== */
+        .top-nav {
+            position: fixed;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(15px);
+            padding: 10px 25px;
+            border-radius: 50px;
+            display: flex;
+            gap: 20px;
+            z-index: 1000;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+
+        .top-nav a {
+            color: #e5e7eb;
+            text-decoration: none;
+            font-weight: 500;
+            padding: 8px 15px;
+            border-radius: 20px;
+        }
+
+        .top-nav a:hover {
+            background: rgba(255,255,255,0.08);
+            transform: scale(1.05);
+        }
+
+        .top-nav a.active {
+            background: #22c55e;
+            color: black;
+        }
+
+        /* ===== MAIN ===== */
+        .main-content {
+            padding: 100px 20px 20px;
+        }
+
+        .system-status-bar {
+            text-align: center;
+            padding: 10px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        .online { background-color: #16a34a; }
+        .danger-status { background-color: #f59e0b; color: black; }
+        .offline { background-color: #dc2626; }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 25px;
+            font-size: 24px;
+        }
+
+        .dashboard-container {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        /* ===== GLASS BOX ===== */
+        .chart-box {
+            background: rgba(30, 41, 59, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.08);
+            padding: 20px;
+            border-radius: 16px;
+            width: 600px;
+            height: 320px;
+        }
+
+        .values-box {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .box {
+            background: rgba(30, 41, 59, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.08);
+            padding: 20px;
+            border-radius: 16px;
+            width: 250px;
+            text-align: center;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            margin-top: 10px;
+            background: rgba(255,255,255,0.1);
+            color: white;
+        }
+
+        button {
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            background: #22c55e;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #16a34a;
+        }
+
+        /* ===== ALERT ===== */
+        .alert {
+            margin-top: 10px;
+            padding: 12px;
+            border-radius: 12px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .safe { background: rgba(34,197,94,0.2); color: #22c55e; }
+        .warning { background: rgba(250,204,21,0.2); color: #facc15; }
+        .danger { background: rgba(239,68,68,0.2); color: #ef4444; }
+
+        .datetime {
+            text-align: center;
+            margin-top: 25px;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="top-nav">
+    <a href="{{ url_for('index') }}">Auto</a>
+    <a href="{{ url_for('manual') }}" class="active">Manual</a>
+    <a href="{{ url_for('history') }}">History</a>
+    <a href="{{ url_for('logs') }}">Dashboard</a>
+</div>
+
+<div class="main-content">
+
+    <div id="systemStatus" class="system-status-bar offline">
+        SYSTEM INITIALIZING...
+    </div>
+
+    <h1>Bridge Health - Manual Input</h1>
+
+    <div class="dashboard-container">
+
+        <div class="chart-box">
+            <canvas id="manualChart"></canvas>
+        </div>
+
+        <div class="values-box">
+            <div class="box">
+                <h3>Temperature</h3>
+                <input type="number" id="tempInput">
+            </div>
+
+            <div class="box">
+                <h3>Vibration</h3>
+                <input type="number" id="vibInput">
+            </div>
+
+            <button onclick="submitManual()">Submit</button>
+            <div id="alert" class="alert"></div>
+        </div>
+
+    </div>
+
+    <div class="datetime" id="datetime"></div>
+</div>
+
+<script>
+const ctx = document.getElementById('manualChart').getContext('2d');
+
+const manualChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: [],
+        datasets: [
+            { label: 'Temperature', data: [], borderColor: '#ef4444' },
+            { label: 'Vibration', data: [], borderColor: '#3b82f6' }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false
+    }
+});
+
+function submitManual() {
+    const temp = parseFloat(document.getElementById('tempInput').value);
+    const vib = parseFloat(document.getElementById('vibInput').value);
+
+    if (isNaN(temp) || isNaN(vib)) {
+        alert("Enter values");
+        return;
+    }
+
+    const alertBox = document.getElementById("alert");
+    const statusBar = document.getElementById("systemStatus");
+
+    if (temp >= 50 || vib >= 10) {
+        alertBox.innerText = "🚨 Structural Risk Detected";
+        alertBox.className = "alert danger";
+        statusBar.className = "system-status-bar danger-status";
+        statusBar.innerText = "ALERT";
+    }
+    else if (temp > 45 || vib > 8) {
+        alertBox.innerText = "⚠ Abnormal Condition";
+        alertBox.className = "alert warning";
+        statusBar.className = "system-status-bar danger-status";
+        statusBar.innerText = "WARNING";
+    }
+    else {
+        alertBox.innerText = "✅ NORMAL";
+        alertBox.className = "alert safe";
+        statusBar.className = "system-status-bar online";
+        statusBar.innerText = "NORMAL";
+    }
+
+    fetch('/submit_manual', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `temperature=${temp}&vibration=${vib}`
+    })
+    .then(res => res.json())
+    .then(data => {
+        const now = new Date().toLocaleTimeString();
+
+        manualChart.data.labels.push(now);
+        manualChart.data.datasets[0].data.push(data.temperature);
+        manualChart.data.datasets[1].data.push(data.vibration);
+
+        if (manualChart.data.labels.length > 10) {
+            manualChart.data.labels.shift();
+            manualChart.data.datasets[0].data.shift();
+            manualChart.data.datasets[1].data.shift();
+        }
+
+        manualChart.update();
+    })
+    .catch(() => {
+        console.log("Server issue but UI still works");
+    });
+}
+
+function updateDateTime() {
+    const now = new Date();
+    document.getElementById("datetime").innerText =
+        now.toLocaleDateString() + " | " + now.toLocaleTimeString();
+}
+
+setInterval(updateDateTime, 1000);
+updateDateTime();
+</script>
+
+</body>
+</html>
